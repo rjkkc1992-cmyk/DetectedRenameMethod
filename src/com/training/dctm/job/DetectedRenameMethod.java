@@ -20,7 +20,7 @@ import java.util.Map;
 
 public class DetectedRenameMethod implements IDfModule, IDfMethod {
 
-	private static final String NEW_NAME = "TestDetected.pdf";
+	private static final String NEW_NAME = "Test1Detected.pdf";
 
 	@Override
 	public int execute(Map map, PrintWriter printWriter) throws Exception {
@@ -69,21 +69,40 @@ public class DetectedRenameMethod implements IDfModule, IDfMethod {
 			DfLogger.info(this, "Matched {0}, renamed {1}",
 					new String[] { String.valueOf(ids.size()), String.valueOf(renamed) }, null);
 
+			// success path: release the session here
+			dfcSessionUtil.releaseSession(dfcSession);
+			dfcSession = null;
+
 		} catch (Exception e) {
 			DfLogger.error(this, "Exception occurred: {0}", new String[] { e.getMessage() }, e);
-			throw new Exception(e);
 
-		} finally {
-			if (collection != null) {
-				try { collection.close(); } catch (Exception e) {
-					DfLogger.error(this, "Error closing collection: {0}", new String[] { e.getMessage() }, e);
-				}
-			}
-			if (dfcSession != null) {
-				dfcSessionUtil.releaseSession(dfcSession);
-			}
+			// failure path: clean up before rethrowing
+			closeCollectionQuietly(collection);
+			releaseSessionQuietly(dfcSessionUtil, dfcSession);
+
+			throw new Exception(e);
 		}
 		return 0;
+	}
+
+	private void closeCollectionQuietly(IDfCollection collection) {
+		if (collection != null) {
+			try {
+				collection.close();
+			} catch (Exception ex) {
+				DfLogger.error(this, "Error closing collection: {0}", new String[] { ex.getMessage() }, ex);
+			}
+		}
+	}
+
+	private void releaseSessionQuietly(DfcSessionUtil util, IDfSession session) {
+		if (util != null && session != null) {
+			try {
+				util.releaseSession(session);
+			} catch (Exception ex) {
+				DfLogger.error(this, "Error releasing session: {0}", new String[] { ex.getMessage() }, ex);
+			}
+		}
 	}
 
 	public JobDefaultArguments parseArguments(Map<Object, Object> map) {
@@ -107,7 +126,6 @@ public class DetectedRenameMethod implements IDfModule, IDfMethod {
 		return a;
 	}
 
-	/** Accepts yyyy-MM-dd (preferred) or dd/MM/yyyy; rejects impossible dates. */
 	/** Accepts dd/MM/yyyy only; rejects impossible dates such as 31/11/2026. */
 	private Date parseDate(String text) {
 		try {
