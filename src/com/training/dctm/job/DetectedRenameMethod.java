@@ -56,8 +56,7 @@ public class DetectedRenameMethod implements IDfModule, IDfMethod {
 			while (collection.next()) {
 				ids.add(collection.getString("r_object_id"));
 			}
-			collection.close();
-			collection = null;
+			
 
 			int renamed = 0;
 			for (String id : ids) {
@@ -76,35 +75,24 @@ public class DetectedRenameMethod implements IDfModule, IDfMethod {
 		} catch (Exception e) {
 			DfLogger.error(this, "Exception occurred: {0}", new String[] { e.getMessage() }, e);
 
-			// failure path: clean up before rethrowing
-			closeCollectionQuietly(collection);
-			releaseSessionQuietly(dfcSessionUtil, dfcSession);
+			
 
 			throw new Exception(e);
 		}
+		finally {
+            if (collection != null) {
+                try { collection.close(); } catch (Exception e) {
+                    DfLogger.error(this, "Error closing collection: {0}", new String[] { e.getMessage() }, e);
+                }
+            }
+            if (dfcSession != null) {
+                dfcSessionUtil.releaseSession(dfcSession);
+            }
+        }
 		return 0;
 	}
 
-	private void closeCollectionQuietly(IDfCollection collection) {
-		if (collection != null) {
-			try {
-				collection.close();
-			} catch (Exception ex) {
-				DfLogger.error(this, "Error closing collection: {0}", new String[] { ex.getMessage() }, ex);
-			}
-		}
-	}
-
-	private void releaseSessionQuietly(DfcSessionUtil util, IDfSession session) {
-		if (util != null && session != null) {
-			try {
-				util.releaseSession(session);
-			} catch (Exception ex) {
-				DfLogger.error(this, "Error releasing session: {0}", new String[] { ex.getMessage() }, ex);
-			}
-		}
-	}
-
+	
 	public JobDefaultArguments parseArguments(Map<Object, Object> map) {
 
 		JobDefaultArguments a = new JobDefaultArguments();
